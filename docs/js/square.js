@@ -8,9 +8,11 @@ const tabs = $('sqTabs');
 const list = $('sqList');
 const search = $('sqSearch');
 
-const level = (m) => (m.level ? `추천 레벨 ${m.level}` : '');
+const level = (m) => (m.level ? `운명 레벨 ${m.level}` : '');
 const lines = (desc) => desc.split(' / ').map((t) => `<p>${esc(t)}</p>`).join('');
-const link = (tab, name) => `<button type="button" class="sq-link" data-go="${tab}" data-name="${esc(name)}">${esc(name)}</button>`;
+const idOf = new Map([...DICE, ...CURIOS, ...EMBLEMS, ...OPPONENTS].map((x) => [x.name, x.id]));
+const icon = (name) => `<img class="sq-icon" src="./img/square/${idOf.get(name)}.webp" alt="" loading="lazy" decoding="async">`;
+const link = (tab, name) => `<button type="button" class="sq-link" data-go="${tab}" data-name="${esc(name)}">${icon(name)}<span>${esc(name)}</span></button>`;
 
 // 얻는 곳: 상대의 드롭을 거꾸로 찾는다
 const sources = (name) => OPPONENTS.flatMap((o) => o.matches.filter((m) => m.drops?.includes(name)).map((m) => ({ npc: o.name, m })));
@@ -24,17 +26,18 @@ function sourceHtml(x) {
 
 const card = (title, tag, body) => `
   <article class="gd-card sq-card">
-    <div class="gd-card-head"><div class="gd-card-title"><strong>${esc(title)}</strong></div>${tag ? `<span class="sq-tag">${tag}</span>` : ''}</div>
+    <div class="gd-card-head">${icon(title)}<div class="gd-card-title"><strong>${esc(title)}</strong></div>${tag ? `<span class="sq-tag">${tag}</span>` : ''}</div>
     ${body}
   </article>`;
 
 function opponentCard(o) {
   const rows = o.matches.map((m) => {
-    // 결투의 hp는 단계가 아니라 나올 수 있는 HP 목록이라 범위로 적는다
-    const hp = m.mode === '결투' ? `${fmtInt(m.hp[0])}부터 ${fmtInt(m.hp.at(-1))}까지` : m.hp.map(fmtInt).join(' + ');
-    return `<li><b>${m.mode}</b><div><span>HP ${hp}${m.level ? `, ${level(m)}` : ''}</span>${m.drops ? `<div class="sq-drops">${m.drops.map((n) => link(itemTab(n), n)).join('')}</div>` : ''}</div></li>`;
+    // 대결의 hp는 단계가 아니라 나올 수 있는 HP 목록이라 범위로 적는다
+    const hp = m.mode === '대결' ? `${fmtInt(m.hp[0])}부터 ${fmtInt(m.hp.at(-1))}까지` : m.hp.map(fmtInt).join(' + ');
+    const reward = m.drops ? m.drops.map((n) => link(itemTab(n), n)).join('') : '<span>주사위, 소장품, 휘장은 없어요</span>';
+    return `<li><p><b>${m.mode}</b><span>${m.level ? `${level(m)}, ` : ''}HP ${hp}</span></p>${m.mode === '대결' ? '' : `<div class="sq-reward"><small>보상</small><div>${reward}</div></div>`}</li>`;
   }).join('');
-  return card(o.name, '', `
+  return card(o.name, o.ranked ? '랭크 상대' : '', `
     <div class="sq-env">${o.env ? `<b>${esc(o.env.name)}</b>${lines(o.env.desc)}` : '<p>필드 효과가 없어요</p>'}</div>
     <ul class="sq-matches">${rows}</ul>`);
 }
@@ -54,11 +57,9 @@ function emblemCard(x) {
   return card(x.name, '', `${levels}${sourceHtml(x)}`);
 }
 
-const easiest = (o) => Math.min(...o.matches.map((m) => m.level ?? Infinity));
-const byLevel = [...OPPONENTS].sort((a, b) => easiest(a) - easiest(b));
 const TABS = [
-  { id: 'opponent', label: '상대', card: opponentCard, hint: '상대마다 필드 효과가 달라요. 대부분 나한테도 적용되니 싸우기 전에 확인하세요. 추천 레벨은 게임 데이터 값이에요.',
-    groups: [['랭크 상대', byLevel.filter((o) => o.ranked)], ['일반 상대', byLevel.filter((o) => !o.ranked)]] },
+  { id: 'opponent', label: '상대', card: opponentCard, hint: '상대마다 필드 효과가 달라요. 대부분 나한테도 적용되니 싸우기 전에 확인하세요. 대결은 어려움까지 이기면 열리는 병뚜껑 내기예요. 보상은 처음 이겼을 때 받는 주사위, 소장품, 휘장만 적었어요. 운명 레벨은 게임과 1 정도 다를 수 있어요.',
+    groups: ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'].map((t, i) => [`${t}단계`, OPPONENTS.filter((o) => o.tier === i + 1)]) },
   { id: 'dice', label: '주사위', card: (x) => itemCard(x, `최대 ${x.max}개`), hint: '주사위는 6개를 끼고, 전설 주사위는 그중 1개까지만 낄 수 있어요.',
     groups: [['전설 주사위', DICE.filter((x) => x.legendary)], ['일반 주사위', DICE.filter((x) => !x.legendary)]] },
   { id: 'curio', label: '소장품', card: (x) => itemCard(x), hint: '소장품 칸은 운명 레벨 1에서 1개, 4에서 2개, 6에서 3개예요.', groups: [['소장품', CURIOS]] },
