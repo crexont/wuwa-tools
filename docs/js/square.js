@@ -9,17 +9,18 @@ const list = $('sqList');
 const search = $('sqSearch');
 
 const level = (m) => (m.level ? `운명 레벨 ${m.level}` : '');
+const STEPS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'];
 const lines = (desc) => desc.split(' / ').map((t) => `<p>${esc(t)}</p>`).join('');
 const idOf = new Map([...DICE, ...CURIOS, ...EMBLEMS, ...OPPONENTS].map((x) => [x.name, x.id]));
 const icon = (name) => `<img class="sq-icon" src="./img/square/${idOf.get(name)}.webp" alt="" loading="lazy" decoding="async">`;
 const link = (tab, name) => `<button type="button" class="sq-link" data-go="${tab}" data-name="${esc(name)}">${icon(name)}<span>${esc(name)}</span></button>`;
 
 // 얻는 곳: 상대의 드롭을 거꾸로 찾는다
-const sources = (name) => OPPONENTS.flatMap((o) => o.matches.filter((m) => m.drops?.includes(name)).map((m) => ({ npc: o.name, m })));
+const sources = (name) => OPPONENTS.flatMap((o) => o.matches.filter((m) => m.drops?.includes(name)).map((m) => ({ npc: o.name, tier: o.tier, mode: m.mode })));
 const itemTab = (name) => (DICE.some((x) => x.name === name) ? 'dice' : CURIOS.some((x) => x.name === name) ? 'curio' : 'emblem');
 
 function sourceHtml(x) {
-  const rows = sources(x.name).map(({ npc, m }) => `<li>${link('opponent', npc)}<span>${m.mode}, ${level(m)}</span></li>`);
+  const rows = sources(x.name).map(({ npc, tier, mode }) => `<li>${link('opponent', npc)}<span>${STEPS[tier - 1]}단계 ${mode}</span></li>`);
   if (x.start) rows.unshift('<li>처음부터 가지고 있어요</li>');
   return `<ul class="sq-from">${rows.join('') || '<li>얻는 곳이 확인되지 않았어요</li>'}</ul>`;
 }
@@ -54,30 +55,36 @@ function emblemCard(x) {
     const changed = split(l.desc).filter((t) => !before.includes(t)).join(' / ');
     return `<div class="sq-level"><b>${i + 1}단계<small>운명 레벨 ${l.need}${i ? '부터 달라지는 점' : '부터'}</small></b><div>${lines(changed)}</div></div>`;
   }).join('');
-  return card(x.name, '', `${levels}${sourceHtml(x)}`);
+  // 같은 주사위 2개는 한 줄로 묶어 ×2
+  const dice = [...new Set(x.build.dice)].map((n) => { const c = x.build.dice.filter((y) => y === n).length; return `<li>${link('dice', n)}${c > 1 ? `<span>×${c}</span>` : ''}</li>`; });
+  const build = `<div class="sq-build"><b>게임 추천 세팅</b><p>${esc(x.build.desc)}</p><ul>${[...dice, ...x.build.curios.map((n) => `<li>${link('curio', n)}</li>`)].join('')}</ul></div>`;
+  return card(x.name, '', `${levels}${build}${sourceHtml(x)}`);
 }
 
+const byEmblem = (items) => EMBLEMS.slice(1).map((e) => [e.name, items.filter((x) => x.emblem === e.name)]);
 const TABS = [
   { id: 'opponent', label: '상대', card: opponentCard, hint: '상대마다 필드 효과가 달라요. 대부분 나한테도 적용되니 싸우기 전에 확인하세요. 대결은 어려움까지 이기면 열리는 병뚜껑 내기예요. 보상은 처음 이겼을 때 받는 주사위, 소장품, 휘장만 적었어요. 운명 레벨은 게임과 1 정도 다를 수 있어요.',
-    groups: ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'].map((t, i) => [`${t}단계`, OPPONENTS.filter((o) => o.tier === i + 1)]) },
-  { id: 'dice', label: '주사위', card: (x) => itemCard(x, `최대 ${x.max}개`), hint: '주사위는 6개를 끼고, 전설 주사위는 그중 1개까지만 낄 수 있어요.',
-    groups: [['전설 주사위', DICE.filter((x) => x.legendary)], ['일반 주사위', DICE.filter((x) => !x.legendary)]] },
-  { id: 'curio', label: '소장품', card: (x) => itemCard(x), hint: '소장품 칸은 운명 레벨 1에서 1개, 4에서 2개, 6에서 3개예요.', groups: [['소장품', CURIOS]] },
-  { id: 'emblem', label: '휘장', card: emblemCard, hint: '휘장은 1개만 낄 수 있고, 운명 레벨 4와 6에서 단계가 올라요.', groups: [['휘장', EMBLEMS]] },
+    groups: STEPS.map((t, i) => [`${t}단계`, OPPONENTS.filter((o) => o.tier === i + 1)]) },
+  { id: 'dice', label: '주사위', card: (x) => itemCard(x, `${x.legendary ? '전설, ' : ''}최대 ${x.max}개`), hint: '게임 도감처럼 어울리는 휘장별로 묶었어요. 다른 휘장에도 낄 수 있어요. 주사위는 6개를 끼고, 전설은 그중 1개까지만 돼요.',
+    groups: [['기본', DICE.filter((x) => !x.emblem)], ...byEmblem(DICE)] },
+  { id: 'curio', label: '소장품', card: (x) => itemCard(x), hint: '게임이 추천하는 휘장별로 묶었어요. 다른 휘장에도 낄 수 있어요. 소장품 칸은 운명 레벨 1에서 1개, 4에서 2개, 6에서 3개예요.',
+    groups: byEmblem(CURIOS) },
+  { id: 'emblem', label: '휘장', card: emblemCard, hint: '휘장은 1개만 낄 수 있고, 운명 레벨 4와 6에서 단계가 올라요. 추천 세팅은 소장품이 3개라 운명 레벨 6부터 다 낄 수 있어요.', groups: [['휘장', EMBLEMS]] },
 ];
 
 // 검색: 이름 · 효과 · 드롭 · 얻는 곳. 띄어쓰기와 낫표는 무시한다
 const norm = (t) => t.toLowerCase().replace(/[\s「」]/g, '');
 const textOf = new Map(TABS.flatMap((t) => t.groups.flatMap(([, items]) => items)).map((x) => [x, norm([
-  x.name, x.desc, x.env?.name, x.env?.desc, ...(x.levels ?? []).map((l) => l.desc),
+  x.name, x.desc, x.emblem, ...(x.build?.dice ?? []), ...(x.build?.curios ?? []), x.env?.name, x.env?.desc, ...(x.levels ?? []).map((l) => l.desc),
   ...(x.matches ?? []).flatMap((m) => m.drops ?? []), ...sources(x.name).map((s) => s.npc),
 ].filter(Boolean).join('|'))]));
 
 let current = 'opponent';
+let only = null;   // 링크로 왔을 때는 그 이름 하나만 ("보라 주사위"에 "연보라 주사위"가 딸려 오지 않게)
 
 function render() {
   const q = norm(search.value);
-  const found = TABS.map((t) => t.groups.map(([name, items]) => [name, items.filter((x) => textOf.get(x).includes(q))]).filter(([, items]) => items.length));
+  const found = TABS.map((t) => t.groups.map(([name, items]) => [name, items.filter((x) => (only && t.id === current ? x.name === only : textOf.get(x).includes(q)))]).filter(([, items]) => items.length));
   tabs.innerHTML = TABS.map((t, i) => `<button type="button" class="role-tab${t.id === current ? ' is-on' : ''}" data-id="${t.id}" aria-pressed="${t.id === current}">${t.label}<span>${found[i].reduce((n, [, items]) => n + items.length, 0)}</span></button>`).join('');
   const at = TABS.findIndex((t) => t.id === current);
   $('sqHint').textContent = TABS[at].hint;
@@ -95,12 +102,12 @@ function open(id) {
 }
 
 if (tabs && list && search) {
-  tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) open(b.dataset.id); });
-  search.addEventListener('input', render);
+  tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { only = null; open(b.dataset.id); } });
+  search.addEventListener('input', () => { only = null; render(); });
   list.addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
     if (!b) return;
-    search.value = b.dataset.name;
+    search.value = only = b.dataset.name;
     open(b.dataset.go);
     $('squarePage').scrollIntoView({ block: 'start' });
   });
