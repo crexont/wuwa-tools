@@ -507,6 +507,7 @@ body:not([data-tab="party"]) .party-page { display: none; }
 body:not([data-tab="strategy"]) .sg-page { display: none; }
 body:not([data-tab="guide"]) .gd-page { display: none; }
 body:not([data-tab="practice"]) .pr-page { display: none; }
+body:not([data-tab="square"]) .sq-page { display: none; }
 
 /* ───────── 파티 메이커 ───────── */
 .party-page { display: flex; flex-direction: column; gap: 22px; max-width: 1350px; margin: 0 auto; padding: 0 28px; }
@@ -867,4 +868,41 @@ body:not([data-tab="practice"]) .pr-page { display: none; }
   .echo-top .stat-list-hint { font-size: 11px; }
   .app-tabs a b { font-size: 12px; }
   .app-tabs a small { display: none; }
+}
+
+/* ───────── 스퀘어 업 도감 (카드 틀은 가이드 .gd-* 를 같이 쓴다) ───────── */
+.sq-page { max-width: 1350px; margin: 0 auto; padding: 0 28px; }
+.sq-page .pm-head h3 { display: flex; align-items: baseline; }
+.sq-search { flex: 0 1 280px; }
+.sq-tabs { margin-top: 14px; }
+.sq-page .role-group-head { color: var(--cyan-light); }
+.sq-card { font-size: 13px; line-height: 1.55; }
+.sq-card p { margin: 0; }
+.sq-card p + p { margin-top: 5px; }
+.sq-card ul, .sq-card ol { margin: 0; padding: 0; list-style: none; }
+.sq-tag { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.sq-env { padding: 10px 12px; border-bottom: 1px solid var(--line); box-shadow: inset 2px 0 0 var(--cyan); background: var(--cyan-soft); }
+.sq-env b { display: block; margin-bottom: 3px; color: var(--cyan); }
+.sq-desc { padding: 10px 12px; }
+.sq-card .sq-matches { padding: 4px 12px; }
+.sq-matches li { display: grid; grid-template-columns: 44px 1fr; padding: 6px 0; }
+.sq-matches li + li { border-top: 1px solid var(--line); }
+.sq-matches b { font-weight: 600; }
+.sq-matches span, .sq-from { color: var(--muted); font-size: 12.5px; }
+.sq-drops { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.sq-link { padding: 3px 0; border: none; background: none; color: var(--cyan); font-size: 13px; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: rgba(var(--cyan-rgb), 0.35); text-underline-offset: 3px; cursor: pointer; }
+.sq-link:hover { text-decoration-color: currentColor; }
+.sq-card .sq-from { padding: 7px 12px; border-top: 1px solid var(--line); }
+.sq-from li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.sq-card .sq-odds { display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 9px; border: 1px solid var(--line); color: var(--muted); font-family: var(--num); font-size: 11.5px; text-align: center; }
+.sq-odds li { padding: 4px 0; }
+.sq-odds li + li { border-left: 1px solid var(--line); }
+.sq-odds b { display: block; color: var(--text); font-size: 14px; }
+.sq-level { padding: 10px 12px; }
+.sq-level + .sq-level { border-top: 1px solid var(--line); }
+.sq-level > b { display: block; margin-bottom: 4px; color: var(--cyan); }
+.sq-level small { margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
+@media (max-width: 600px) {
+  .sq-page { padding: 0 16px; }
+  .sq-search { flex: 1 1 100%; font-size: 16px; }   /* 16px보다 작으면 아이폰이 화면을 확대한다 */
 }
