@@ -22,7 +22,7 @@ export const ELEMENTS = [
 ];
 export const elementOf = (id) => ELEMENTS.find((e) => e.id === id);
 const elementColor = (id) => elementOf(id)?.color ?? '#74767e';
-const elementIcon = (id) => `<i class="el-icon" style="--el:${elementColor(id)};--icon:url('./icons/elements/${elementOf(id)?.icon}.png')" title="${id}" aria-label="${id}"></i>`;
+export const elementIcon = (id) => `<i class="el-icon" style="--el:${elementColor(id)};--icon:url('./icons/elements/${elementOf(id)?.icon}.png')" title="${id}" aria-label="${id}"></i>`;
 const elementIcons = (role) => role.elements.map(elementIcon).join('');
 
 // presets.js에 없는 캐릭터는 이 기본값을 쓴다

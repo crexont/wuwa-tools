@@ -2,7 +2,7 @@
 // 가진 캐릭터를 체크하고, 그 안에서 파티(3명)를 직접 짜고, 한 장짜리 카드로 캡처(PNG 저장 · 이미지 복사)한다.
 // 에코파고 화면(app.js · roles.js)과는 따로 돈다. 공명자 목록 · 얼굴 · 속성 색은 roles.js, 무기 목록은 weapons.js.
 // 카드는 canvas 하나로 그려서, 화면에 보이는 그대로 저장된다. 색은 지금 테마(CSS 변수)를 따른다.
-import { ROLES, ELEMENTS, faceUrl, findRole, elementOf } from './roles.js';
+import { ROLES, ELEMENTS, faceUrl, findRole, elementOf, elementIcon } from './roles.js';
 import { WEAPONS, ROLE_WEAPON } from './weapons.js';
 import { PARTY_KEY, PARTY_SIZE, PARTY_MAX, NAME_MAX, findWeapon, emptyParty, parseParty } from './party-data.js';
 import { store } from './util.js';
@@ -67,17 +67,13 @@ window.addEventListener('popstate', showTab);
 window.addEventListener('hashchange', showTab);
 
 // ───────── 얼굴 타일 ─────────
-const elementIcon = (role) => {
-  const e = elementOf(role.elements[0]);
-  return `<i class="el-icon" style="--el:${e.color};--icon:url('./icons/elements/${e.icon}.png')"></i>`;
-};
 function tile(role, cls, onClick, note = '') {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `pm-tile ${cls}`;
   b.style.setProperty('--el', colorOf(role));
   b.title = role.name + (note ? ` (${note})` : '');
-  b.innerHTML = `<span class="role-face"><img src="${faceUrl(role)}" alt="" loading="lazy" decoding="async">${elementIcon(role)}</span>
+  b.innerHTML = `<span class="role-face"><img src="${faceUrl(role)}" alt="" loading="lazy" decoding="async">${elementIcon(role.elements[0])}</span>
     <span class="role-label">${role.name}</span>${note ? `<span class="pm-note">${note}</span>` : ''}`;
   b.addEventListener('click', onClick);
   return b;
@@ -102,7 +98,7 @@ function renderOwned() {
     if (!editingOwned && !owned.length) continue;
     const head = document.createElement('div');
     head.className = 'role-group-head';
-    head.innerHTML = `<i class="el-icon" style="--el:${e.color};--icon:url('./icons/elements/${e.icon}.png')"></i>${e.id} <span>${owned.length}/${all.length}</span>`;
+    head.innerHTML = `${elementIcon(e.id)}${e.id} <span>${owned.length}/${all.length}</span>`;
     const row = document.createElement('div');
     row.className = 'pm-tiles';
     if (editingOwned) {
@@ -126,7 +122,7 @@ function ownedTile(role) {
   const two = maxUses(role.id) === 2;
   const w = weaponOf(role.id);
   b.title = `${role.name} ${buildText(role.id)}${w ? ` · ${w.name}` : ""} · 파티 ${maxUses(role.id)}회 — 누르면 설정`;
-  b.innerHTML = `<span class="role-face"><img src="${faceUrl(role)}" alt="" loading="lazy" decoding="async">${elementIcon(role)}${w ? `<img class="pm-wicon" src="${weaponIcon(w)}" alt="">` : ""}</span>
+  b.innerHTML = `<span class="role-face"><img src="${faceUrl(role)}" alt="" loading="lazy" decoding="async">${elementIcon(role.elements[0])}${w ? `<img class="pm-wicon" src="${weaponIcon(w)}" alt="">` : ""}</span>
     <span class="role-label">${role.name}</span>
     <span class="pm-build">${seqOf(role.id)}돌 R${refOf(role.id)}</span>${two ? '<span class="pm-note pm-two">2회</span>' : ''}`;
   b.addEventListener('click', () => { editingRole = editingRole === role.id ? null : role.id; renderOwned(); });
@@ -213,6 +209,7 @@ function setUses(id, n) {
 }
 function toggleOwned(id) {
   if (state.owned.includes(id)) {
+    if ((state.build[id] || state.uses[id] || usedCount(id)) && !confirm(`${findRole(id).name} 체크를 끌까요? 정해 둔 돌파 · 무기 · 사용 횟수가 지워지고 파티에서도 빠져요.`)) return;
     state.owned = state.owned.filter((x) => x !== id);
     delete state.uses[id];
     delete state.build[id];
@@ -231,7 +228,7 @@ const pickerTitle = $('pmPickerTitle');
 const pickerGrid = $('pmPickerGrid');
 function slotHtml(role) {
   const w = weaponOf(role.id);
-  return `<span class="role-face"><img src="${faceUrl(role)}" alt="" decoding="async">${elementIcon(role)}</span>
+  return `<span class="role-face"><img src="${faceUrl(role)}" alt="" decoding="async">${elementIcon(role.elements[0])}</span>
     <span class="pm-slot-text"><span class="role-label">${role.name}</span><span class="pm-build">${buildText(role.id)}</span>
     ${w ? `<span class="pm-slot-weapon"><img src="${weaponIcon(w)}" alt="">${w.name}</span>` : '<span class="pm-slot-weapon is-none">무기 안 정함</span>'}</span>`;
 }

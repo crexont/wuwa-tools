@@ -2,8 +2,6 @@
 //
 // 출처: encore.moe 게임 데이터 (2026-10-25 기준, 2026-12-26 4.0 무기 추가, 한국어). 3성 이상만. 아이콘은 img/weapons/<id>.webp (96px).
 // 새 무기가 나오면 WEAPONS에 한 줄 추가 + 아이콘 파일 추가. 새 공명자는 ROLE_WEAPON에 무기 종류 한 줄.
-export const WEAPON_TYPES = ["대검","직검","권총","권갑","증폭기"];
-
 // 공명자 id → 무기 종류
 export const ROLE_WEAPON = {
   'luxier':         '권총',   // 루시엘

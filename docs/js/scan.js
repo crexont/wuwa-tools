@@ -8,6 +8,7 @@ const ROW_CHANGE = 0.06;       // 줄의 6% 이상 픽셀이 바뀌어야 "화�
 const SETTLE_MAX_MS = 600;     // 줄이 계속 움직여도(반짝임 등) 이 시간이 지나면 그냥 읽는다
 const DIM_RATIO = 0.75;        // 옵션창 전체 밝기가 평소의 75% 아래로 떨어지면 "강화 연출로 어두워진 상태"
 const DIM_MAX_MS = 2500;       // 이 시간보다 오래 어두우면 연출이 아니라 원래 화면이 바뀐 것으로 본다
+const MISS_MAX = 3;            // 빈 줄을 이만큼 연속으로 못 읽으면 "못 읽는 줄"로 보고 아래 줄도 읽는다
 const SIG_ROWS = 8;            // 줄당 지문 높이(px)
 
 const sigCanvas = document.createElement('canvas');
@@ -17,6 +18,8 @@ sigCtx.imageSmoothingEnabled = true;
 sigCtx.imageSmoothingQuality = 'high';   // 축소하면서 작은 파티클은 평균에 묻히게
 
 let readSig = Array(SLOT_COUNT).fill(null);     // 줄별: 마지막으로 OCR한 순간의 화면 지문
+let goodSig = Array(SLOT_COUNT).fill(null);     // 줄별: 마지막으로 제대로 읽혔을 때의 화면 지문 (쓰레기로 읽힌 건 빼고)
+let misses = Array(SLOT_COUNT).fill(0);         // 줄별: 빈 줄을 연속으로 못 읽은 횟수
 let prevSig = Array(SLOT_COUNT).fill(null);     // 줄별: 직전 사이클의 화면 지문 (애니메이션이 멈췄는지 판단)
 let prevSig2 = Array(SLOT_COUNT).fill(null);    // 줄별: 두 사이클 전 화면 지문 (천천히 나타나는 연출도 멈춘 뒤에 읽도록)
 let changedAt = Array(SLOT_COUNT).fill(0);      // 줄별: 변화가 처음 감지된 시각
@@ -55,13 +58,15 @@ function sigDiff(a, b) {
 //  - 빈 줄이었으면: 옵션이 읽히면 바로 확정 (새 옵션은 즉시 반영)
 //  - 이미 확정된 줄이면: 쓰레기 결과는 무시하고, 다른 결과는 두 번 연속 같아야 교체
 const resultSig = (r) => (r.kind === 'stat' ? `${r.slot.key}|${r.slot.val}` : r.kind);
-function applyRead(i, r) {
+function applyRead(i, r, sigs) {
   const lockedSlots = getSlots();
   const cur = lockedSlots[i];
   if (r.kind === 'garbage') {
-    if (!cur) readSig[i] = null;                         // 빈 줄은 다음 사이클에 다시 시도
+    if (!cur) { readSig[i] = null; misses[i]++; }        // 빈 줄은 다음 사이클에 다시 시도
     return;
   }
+  goodSig[i] = sigs[i];
+  misses[i] = 0;
   const next = r.kind === 'stat' ? r.slot : null;
   const curSig = cur ? `${cur.key}|${cur.val}` : 'empty';
   const sig = resultSig(r);
@@ -69,10 +74,22 @@ function applyRead(i, r) {
   if (!cur || pending[i] === sig) {                      // 빈 줄이거나, 같은 새 결과가 두 번째
     lockedSlots[i] = next;
     pending[i] = null;
+    if (cur) dropStale(i, sigs);
     return;
   }
   pending[i] = sig;                                      // 처음 본 다른 결과 → 바로 한 번 더 읽어서 확인
   readSig[i] = null;
+}
+
+// 확정된 옵션이 바뀌었다 = 다른 에코다 (같은 에코의 옵션은 안 바뀐다)
+// → 마지막으로 제대로 읽은 뒤 화면이 바뀐 줄은 앞 에코의 값이니 비우고 다시 읽는다
+function dropStale(changedRow, sigs) {
+  const slots = getSlots(), pinned = getPinned();
+  for (let j = 0; j < SLOT_COUNT; j++) {
+    if (j === changedRow || pinned[j] || !slots[j] || !goodSig[j] || sigDiff(sigs[j], goodSig[j]) < ROW_CHANGE) continue;
+    slots[j] = null;
+    forgetRow(j);
+  }
 }
 
 // 한 사이클: 화면 스냅샷(src)을 보고 읽을 줄을 하나 골라 읽는다
@@ -99,9 +116,9 @@ export async function scanOnce(src, now) {
     stableLum = stableLum * 0.8 + lum * 0.2;
   }
 
-  // 줄마다 우선순위: 0 = 다음에 열릴 줄(첫 빈 줄) / 1 = 나머지 빈 줄 / 2 = 이미 확정된 줄
-  const nextOpen = lockedSlots.findIndex((x, i) => !x && !pinned[i]);
-  const rank = (i) => (i === nextOpen ? 0 : lockedSlots[i] ? 2 : 1);
+  // 줄마다 우선순위: 0 = 다음에 열릴 줄(첫 빈 줄) / 1 = 나머지 빈 줄 / 2 = 이미 확정된 줄 / 그 뒤 = 못 읽는 줄(덜 시도한 줄부터)
+  const nextOpen = lockedSlots.findIndex((x, i) => !x && !pinned[i] && misses[i] < MISS_MAX);
+  const rank = (i) => (i === nextOpen ? 0 : lockedSlots[i] ? 2 : misses[i] < MISS_MAX ? 1 : misses[i]);
   const ready = [], waiting = [];
   for (let i = 0; i < SLOT_COUNT; i++) {
     if (pinned[i]) continue;                            // 수동 고정 슬롯은 OCR 생략
@@ -131,13 +148,13 @@ export async function scanOnce(src, now) {
     if (myGen === gen && !getPinned()[i] && isActive()) {   // 읽는 동안 초기화 · 수동 고정 · 공유 중지된 경우 무시
       readSig[i] = sigs[i];
       changedAt[i] = 0;
-      applyRead(i, result);
+      applyRead(i, result, sigs);
       // 아직 안 열린 줄이 확인되면 그 아래 줄도 전부 안 열린 상태 → 읽지 않고 바로 비운다 (에코 바꿀 때 빨라짐)
       const slots = getSlots();
       if (result.kind === 'empty' && !slots[i]) {
         for (let j = i + 1; j < SLOT_COUNT; j++) {
           if (getPinned()[j]) continue;
-          slots[j] = null; pending[j] = null; readSig[j] = sigs[j]; changedAt[j] = 0;
+          slots[j] = null; pending[j] = null; readSig[j] = sigs[j]; changedAt[j] = 0; misses[j] = 0;
         }
       }
       onRowRead();
@@ -149,6 +166,8 @@ export async function scanOnce(src, now) {
 export function invalidateScan() {
   gen++;
   readSig = Array(SLOT_COUNT).fill(null);
+  goodSig = Array(SLOT_COUNT).fill(null);
+  misses = Array(SLOT_COUNT).fill(0);
   prevSig = Array(SLOT_COUNT).fill(null);
   prevSig2 = Array(SLOT_COUNT).fill(null);
   changedAt = Array(SLOT_COUNT).fill(0);
@@ -159,4 +178,4 @@ export function invalidateScan() {
 }
 
 // 한 줄만 즉시 다시 읽게 한다 (수정 창에서 슬롯 비울 때)
-export function forgetRow(i) { readSig[i] = null; pending[i] = null; }
+export function forgetRow(i) { readSig[i] = null; pending[i] = null; misses[i] = 0; }

@@ -2,7 +2,7 @@
 // 공명자별 에코 세트 · 메인 에코 · 주옵 · 유효옵 (데이터는 guide-data.js, 아카라이브 "공명자별 에코 정리글"을 옮긴 것).
 // 공명자 선택은 사이트 전체에서 하나: 위 얼굴 줄(roles.js renderStrip)이나 아래 목록에서 고르면 roles.js selectRole이
 // 테마 · 에코파고 유효옵 · 강화 전략 목표를 같이 바꾸고, 여기서는 "roleselect" 이벤트를 받아 큰 카드를 다시 그린다.
-import { faceUrl, selectRole, findRole, elementOf } from './roles.js';
+import { faceUrl, selectRole, findRole, elementOf, elementIcon } from './roles.js';
 import { store, esc } from './util.js';
 import { GUIDE } from './guide-data.js';
 
@@ -17,8 +17,6 @@ const featured = $('gdFeatured');
 const list = $('gdList');
 const tabs = $('gdTabs');
 
-
-const elIcon = (el) => `<i class="el-icon" style="--el:${elementOf(el)?.color};--icon:url('./icons/elements/${elementOf(el)?.icon}.png')" aria-hidden="true"></i>`;
 
 // 글 순서(guide-data.js 키 순서)대로, 속성별로 묶는다
 const groups = ORDER.map((el) => ({
@@ -40,12 +38,12 @@ function cardHtml(id, big) {
       <span class="role-face gd-face"><img src="${faceUrl(role)}" alt="" loading="lazy" decoding="async"></span>
       <div class="gd-card-title">
         <strong>${esc(role.name)}</strong>
-        <span class="gd-card-el">${elIcon(el)}${el}</span>
+        <span class="gd-card-el">${elementIcon(el)}${el}</span>
       </div>
       ${g ? `<span class="gd-cost${g.cost !== BASE_COST ? ' is-diff' : ''}" title="코스트 배치 (기본 43311)"><small>코스트</small>${esc(g.cost)}</span>` : ''}
     </div>`;
   if (!g) {
-    return `${head}<p class="gd-empty">출시 전이라 아직 정리된 정보가 없어요.</p>`;
+    return `${head}<p class="gd-empty">아직 정리된 정보가 없어요.</p>`;
   }
   const builds = g.builds.map((b) => `
     <div class="gd-build">
@@ -84,7 +82,7 @@ function renderTabs() {
     b.className = 'role-tab' + (t.id === filter ? ' is-on' : '');
     b.setAttribute('aria-pressed', String(t.id === filter));
     if (t.color) b.style.setProperty('--el', t.color);
-    b.innerHTML = `${t.color ? elIcon(t.id) : ''}${t.label}<span>${t.n}</span>`;
+    b.innerHTML = `${t.color ? elementIcon(t.id) : ''}${t.label}<span>${t.n}</span>`;
     b.addEventListener('click', () => { filter = t.id; store.set(FILTER_KEY, filter); renderTabs(); renderList(); });
     return b;
   }));
@@ -94,7 +92,7 @@ function renderTabs() {
 function renderList() {
   list.innerHTML = groups.filter((g) => !filter || g.el === filter).map((g) => `
     <section class="gd-group" style="--el:${elementOf(g.el)?.color}">
-      <h4 class="role-group-head">${elIcon(g.el)}${g.el}<span>${g.ids.length}</span></h4>
+      <h4 class="role-group-head">${elementIcon(g.el)}${g.el}<span>${g.ids.length}</span></h4>
       <div class="gd-cards">
         ${g.ids.map((id) => `
           <article class="gd-card${id === currentId ? ' is-on' : ''}" data-id="${id}">

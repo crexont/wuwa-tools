@@ -493,6 +493,7 @@ function setFrameSize(fw, fh) {
 }
 
 // ───────── 인식 영역 드래그 / 리사이즈 ─────────
+const DRAW_MIN = 0.02;         // 새 영역은 큰 화면의 이 비율보다 길게 끌어야 그려진다 (클릭하다 살짝 끌린 건 무시)
 const HANDLE = 0.04;           // 핸들 판정 범위 (큰 화면에 보이는 영역 대비 비율)
 let dragMode = null, dragStart = null, boxStart = null;
 
@@ -531,6 +532,8 @@ frameCanvas.addEventListener('pointermove', (e) => {
   } else if (dragMode === 'resize') {
     box.w = clamp(p.x - box.x, MIN_BOX, 1 - box.x);
     box.h = clamp(p.y - box.y, MIN_BOX, 1 - box.y);
+  } else if (Math.abs(p.x - dragStart.x) < DRAW_MIN * view.w && Math.abs(p.y - dragStart.y) < DRAW_MIN * view.h) {
+    box = { ...boxStart };
   } else {
     const x0 = Math.min(dragStart.x, p.x), y0 = Math.min(dragStart.y, p.y);
     box = {

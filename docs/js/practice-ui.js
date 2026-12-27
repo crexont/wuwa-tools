@@ -190,7 +190,7 @@ function renderRecord() {
 function init() {
   rec = store.getJSON(KEY);
   if (rec && !Array.isArray(rec.cur)) rec = null;
-  syncGoal();
+  if (document.body.dataset.tab === 'practice') syncGoal();   // 다른 탭이면 연습장을 열 때(tabchange) 맞춘다
 
   $('prUp').addEventListener('click', upgrade);
   $('prDrop').addEventListener('click', drop);
@@ -202,14 +202,17 @@ function init() {
     render();
   });
   // 공명자를 고르면 강화 전략 탭이 목표를 먼저 바꾸고 저장하니까, 그 다음에 다시 읽는다
-  window.addEventListener('roleselect', () => setTimeout(syncGoal, 0));
+  // 다른 탭에서 고른 건 연습장을 열 때 맞춘다 (구경만 하고 원래 공명자로 돌아오면 기록이 그대로 남게)
+  window.addEventListener('roleselect', () => { if (document.body.dataset.tab === 'practice') setTimeout(syncGoal, 0); });
   window.addEventListener('tabchange', (e) => { if (e.detail === 'practice') syncGoal(); });   // party.js showTab이 보낸다
 
   // 단축키: Space · Enter = 강화, X = 버리기 (연습장 탭에서만)
   document.addEventListener('keydown', (e) => {
     if (document.body.dataset.tab !== 'practice' || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target.closest('input, textarea, select, button, a, [contenteditable]') && e.target !== document.body) return;
+    if (e.target.closest('input:not([type="checkbox"]), textarea, select, [contenteditable]')) return;
     if (document.body.classList.contains('modal-lock')) return;
+    // Space · Enter가 원래 하는 일이 있는 곳(버튼 누르기 · 체크 · 링크 열기)에서는 그대로 둔다
+    if (e.key === ' ' ? e.target.closest('button, input') : e.key === 'Enter' && e.target.closest('button, input, a')) return;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!$('prUp').disabled) upgrade(); }
     else if (e.key === 'x' || e.key === 'X' || e.key === 'ㅌ') { e.preventDefault(); if (!$('prDrop').disabled) drop(); }
   });
